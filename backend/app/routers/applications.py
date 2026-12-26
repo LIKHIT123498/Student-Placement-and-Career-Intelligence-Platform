@@ -25,6 +25,14 @@ from app.services.scheduler import allocate_interview_slots
 
 router = APIRouter(prefix="/api", tags=["Applications & Interviews"])
 
+ALLOWED_STATUS_TRANSITIONS = {
+    ApplicationStatus.APPLIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.REJECTED},
+    ApplicationStatus.SHORTLISTED: {ApplicationStatus.REJECTED},
+    ApplicationStatus.INTERVIEW_SCHEDULED: {ApplicationStatus.SELECTED, ApplicationStatus.REJECTED},
+    ApplicationStatus.SELECTED: {ApplicationStatus.REJECTED},
+    ApplicationStatus.REJECTED: set(),
+}
+
 
 @router.post("/applications", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED)
 def apply_to_drive(
@@ -37,8 +45,8 @@ def apply_to_drive(
         raise HTTPException(status_code=404, detail="Student profile not found")
 
     drive = db.query(RecruitmentDrive).filter(RecruitmentDrive.id == payload.drive_id).first()
-    if not drive or not drive.is_active:
-        raise HTTPException(status_code=404, detail="Active recruitment drive not found")
+    if not drive:
+        raise HTTPException(status_code=404, detail="Recruitment drive not found")
 
     duplicate = (
         db.query(Application)
@@ -134,9 +142,26 @@ def update_application_status(
     if not app_record:
         raise HTTPException(status_code=404, detail="Application not found")
 
+    if (
+        payload.status != app_record.status
+        and payload.status not in ALLOWED_STATUS_TRANSITIONS[app_record.status]
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot change application status from {app_record.status.value} to {payload.status.value}",
+        )
+
     app_record.status = payload.status
-    if payload.status == ApplicationStatus.SELECTED:
-        app_record.student.is_placed = True
+    db.flush()
+    app_record.student.is_placed = (
+        db.query(Application.id)
+        .filter(
+            Application.student_id == app_record.student_id,
+            Application.status == ApplicationStatus.SELECTED,
+        )
+        .first()
+        is not None
+    )
 
     db.commit()
     db.refresh(app_record)

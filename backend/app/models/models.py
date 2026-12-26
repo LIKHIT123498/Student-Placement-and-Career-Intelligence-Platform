@@ -66,6 +66,7 @@ class StudentProfile(Base):
     phone = Column(String(20), nullable=True)
     skills = Column(JSON, default=list)  # canonical lowercase skill strings
     is_placed = Column(Boolean, default=False)
+    academic_records_verified = Column(Boolean, default=False, nullable=False)
 
     user = relationship("User", back_populates="student_profile")
     resumes = relationship("Resume", back_populates="student", cascade="all, delete-orphan")

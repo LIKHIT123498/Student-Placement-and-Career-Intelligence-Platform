@@ -106,6 +106,8 @@ def check_drive_eligibility(
             .filter(Resume.id == resume_id, Resume.student_id == student.id)
             .first()
         )
+        if not resume:
+            raise HTTPException(status_code=404, detail="Resume not found for this student")
     elif student.resumes:
         resume = sorted(student.resumes, key=lambda r: r.uploaded_at, reverse=True)[0]
 

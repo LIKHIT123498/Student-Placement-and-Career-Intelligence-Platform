@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List
 
 from app.models.models import RecruitmentDrive, Resume, StudentProfile
@@ -11,6 +12,19 @@ def evaluate_eligibility(
     resume: Resume | None = None,
 ) -> EligibilityResult:
     reasons: List[str] = []
+
+    if not drive.is_active:
+        reasons.append("Recruitment drive is closed")
+
+    if drive.deadline:
+        deadline = drive.deadline
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        if deadline <= datetime.now(timezone.utc):
+            reasons.append("Recruitment drive application deadline has passed")
+
+    if not student.academic_records_verified:
+        reasons.append("Student academic records have not been verified")
 
     if student.cgpa < drive.min_cgpa:
         reasons.append(f"CGPA {student.cgpa:.2f} is below cutoff {drive.min_cgpa:.2f}")

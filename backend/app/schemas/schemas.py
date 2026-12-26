@@ -1,22 +1,29 @@
 from datetime import datetime
 from typing import List , Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.models import ApplicationStatus , DriveType , UserRole
 
 
 # --- Auth & Users ---
-class UserRegiser(BaseModel):
+class UserRegister(BaseModel):
     email: EmailStr
     full_name: str=Field(...,min_length=2, max_length=150)
-    password: str=Field(...,min_length=8,max_length=128)
+    password: str=Field(...,min_length=8,max_length=72)
     role: UserRole=UserRole.STUDENT
     usn: Optional[str]=None
     department: Optional[str]=None
     graduation_year: Optional[int]=None
-    cgpa: Optional[float]=Field(default=0.0,ge=0.0,le=0.0)
+    cgpa: Optional[float]=Field(default=0.0,ge=0.0,le=10.0)
     active_backlogs:int=Field(default=0,ge=0)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_byte_length(cls, password: str) -> str:
+        if len(password.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+        return password
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -40,12 +47,20 @@ class UserOut(BaseModel):
 
 # --- Student Profile & Resume ---
 class StudentProfileUpdate(BaseModel):
-    department: Optional[str] = None
-    graduation_year: Optional[int] = None
-    cgpa: Optional[float] = Field(default=None, ge=0.0, le=10.0)
-    active_backlogs: Optional[int] = Field(default=None, ge=0)
+    model_config = ConfigDict(extra="forbid")
+
     phone: Optional[str] = None
     skills: Optional[List[str]] = None
+
+
+class AcademicVerificationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    verified: bool
+    department: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    graduation_year: Optional[int] = Field(default=None, ge=1900, le=2200)
+    cgpa: Optional[float] = Field(default=None, ge=0.0, le=10.0)
+    active_backlogs: Optional[int] = Field(default=None, ge=0)
 
 
 class ResumeOut(BaseModel):
@@ -70,14 +85,15 @@ class StudentProfileOut(BaseModel):
     phone: Optional[str]
     skills: List[str]
     is_placed: bool
+    academic_records_verified: bool
     resumes: List[ResumeOut] = []
 
 
 # --- Companies & Drives ---
 class CompanyCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=200)
-    industry: Optional[str] = None
-    website: Optional[str] = None
+    industry: Optional[str] = Field(default=None, max_length=120)
+    website: Optional[str] = Field(default=None, max_length=255)
     description: Optional[str] = None
 
 
